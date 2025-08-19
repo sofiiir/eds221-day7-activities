@@ -1,0 +1,71 @@
+---
+title: "bird_joins"
+format: html
+---
+```{r}
+# add libraries 
+library(tidyverse)
+library(here)
+```
+
+
+```{r}
+#read in csv
+bird_observations <- read_csv(here::here("data", "knb-lter-cap.256.9", "52_pp52_birds_1.csv") )
+
+sites <- read_csv(here::here("data", "knb-lter-cap.256.9", "52_pp52_sites_1.csv"))
+
+surveys <- read_csv(here::here("data", "knb-lter-cap.256.9", "52_pp52_surveys_1.csv"))
+
+taxalist <- read_csv(here::here("data", "knb-lter-cap.256.9", "52_pp52_taxalist_1.csv"))
+
+#creating a bird subset filtering for species and sites
+birds_subset <- bird_observations |> 
+  filter(species_id %in% c("BHCO", "RWBL"), site_id %in% c("LI-W", "NU-C"))
+```
+
+```{r}
+#left_join
+birds_left <- birds_subset |> left_join(sites, by = "site_id") |> #join with site
+  left_join(taxalist, by = "species_id") #join with taxalist
+```
+
+```{r}
+#full join birds_subset and sites
+birds_full <- birds_subset |> 
+  full_join(sites, by = "site_id")
+```
+
+```{r}
+# rename notes to bird_obs_notes to avoid overwriting when joining dataframes
+bird_observations <- bird_observations |> 
+  rename(bird_obs_notes = notes)
+```
+
+```{r}
+# fully joining data frames
+final_bird_data <- bird_observations |> 
+  full_join(taxalist, by = "species_id") |> 
+  full_join(sites, by = "site_id") |> 
+  full_join(surveys, , by = "survey_id")
+
+#select down to a df only including survey date, common name, park name, and bird count
+final_bird_data <- final_bird_data |> 
+  select(survey_date, common_name, park_name, bird_count)
+```
+
+```{r}
+# pull out month from survey date
+final_bird_data <- final_bird_data |> 
+  mutate(survey_month = month(survey_date)) |> 
+  dplyr::relocate(survey_month, .after = survey_date) #move survey_month to after survey_date
+```
+
+```{r}
+#total number of birds observed by park and month
+grp_p_m_birds <- final_bird_data |> 
+  drop_na(park_name, survey_month) |> # drop rows with NA
+  group_by(park_name, survey_month) |> 
+  summarise(total_birds = sum(bird_count, na.rm = TRUE)) # totaling bird_count 
+```
+
